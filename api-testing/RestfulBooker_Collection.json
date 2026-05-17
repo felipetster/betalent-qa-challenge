@@ -1,0 +1,899 @@
+{
+  "info": {
+    "name": "Restful-Booker — BeTalent QA Challenge",
+    "description": "Collection de testes da API Restful-Booker. Cobre autenticacao, CRUD de reservas, filtros e validacao de campos. Autor: Felipe Castro — Maio 2025.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://restful-booker.herokuapp.com",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "booking_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 — Health Check",
+      "item": [
+        {
+          "name": "TC-API-001 — GET /ping",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/ping",
+              "host": ["{{base_url}}"],
+              "path": ["ping"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 201', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Body contem Created', function () {",
+                  "    pm.expect(pm.response.text()).to.include('Created');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 — Autenticacao",
+      "item": [
+        {
+          "name": "TC-API-002 — POST /auth — credenciais validas",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth",
+              "host": ["{{base_url}}"],
+              "path": ["auth"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Token retornado no body', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('token');",
+                  "    pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "});",
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-003 — POST /auth — senha incorreta",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"senha_errada\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth",
+              "host": ["{{base_url}}"],
+              "path": ["auth"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('[BUG-API-001] Deveria retornar 401, retorna 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Body contem reason: Bad credentials', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.reason).to.eql('Bad credentials');",
+                  "});",
+                  "pm.test('Nenhum token gerado', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.property('token');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-004 — POST /auth — body vazio",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth",
+              "host": ["{{base_url}}"],
+              "path": ["auth"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Retorna erro de credenciais invalidas', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.reason).to.eql('Bad credentials');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 — Criacao de Reserva (POST)",
+      "item": [
+        {
+          "name": "TC-API-005 — POST /booking — todos os campos",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Felipe\",\n  \"lastname\": \"Castro\",\n  \"totalprice\": 350,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2025-06-01\",\n    \"checkout\": \"2025-06-07\"\n  },\n  \"additionalneeds\": \"Cafe da manha\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response contem bookingid', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('bookingid');",
+                  "    pm.expect(json.bookingid).to.be.a('number');",
+                  "});",
+                  "pm.test('Dados da reserva retornados corretamente', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.booking.firstname).to.eql('Felipe');",
+                  "    pm.expect(json.booking.lastname).to.eql('Castro');",
+                  "    pm.expect(json.booking.totalprice).to.eql(350);",
+                  "    pm.expect(json.booking.depositpaid).to.eql(true);",
+                  "    pm.expect(json.booking.bookingdates.checkin).to.eql('2025-06-01');",
+                  "    pm.expect(json.booking.bookingdates.checkout).to.eql('2025-06-07');",
+                  "});",
+                  "var json = pm.response.json();",
+                  "if (json.bookingid) {",
+                  "    pm.collectionVariables.set('booking_id', json.bookingid);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-006 — POST /booking — sem firstname",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastname\": \"Castro\",\n  \"totalprice\": 350,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2025-06-01\",\n    \"checkout\": \"2025-06-07\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('[BUG-API-002] Deveria retornar 400, retorna 500', function () {",
+                  "    pm.response.to.have.status(500);",
+                  "});",
+                  "pm.test('Nenhuma reserva criada com dados invalidos', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.not.have.property('bookingid');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-007 — POST /booking — sem bookingdates",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Felipe\",\n  \"lastname\": \"Castro\",\n  \"totalprice\": 350,\n  \"depositpaid\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('[BUG-API-002] Deveria retornar 400, retorna 500', function () {",
+                  "    pm.response.to.have.status(500);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-008 — POST /booking — sem additionalneeds (opcional)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Felipe\",\n  \"lastname\": \"Castro\",\n  \"totalprice\": 200,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2025-07-10\",\n    \"checkout\": \"2025-07-15\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Reserva criada sem additionalneeds', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('bookingid');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 — Leitura de Reservas (GET)",
+      "item": [
+        {
+          "name": "TC-API-009 — GET /booking — listar todos os IDs",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/booking",
+              "host": ["{{base_url}}"],
+              "path": ["booking"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response e um array', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array');",
+                  "});",
+                  "pm.test('Array nao esta vazio', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.length).to.be.above(0);",
+                  "});",
+                  "pm.test('Cada item contem bookingid', function () {",
+                  "    var json = pm.response.json();",
+                  "    json.forEach(function(item) {",
+                  "        pm.expect(item).to.have.property('bookingid');",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-010 — GET /booking/:id — ID valido",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Campos obrigatorios presentes', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('firstname');",
+                  "    pm.expect(json).to.have.property('lastname');",
+                  "    pm.expect(json).to.have.property('totalprice');",
+                  "    pm.expect(json).to.have.property('depositpaid');",
+                  "    pm.expect(json).to.have.property('bookingdates');",
+                  "    pm.expect(json.bookingdates).to.have.property('checkin');",
+                  "    pm.expect(json.bookingdates).to.have.property('checkout');",
+                  "});",
+                  "pm.test('Dados batem com os inseridos em TC-API-005', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.firstname).to.eql('Felipe');",
+                  "    pm.expect(json.lastname).to.eql('Castro');",
+                  "    pm.expect(json.totalprice).to.eql(350);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-011 — GET /booking/:id — ID inexistente",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/booking/999999",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "999999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-012 — GET /booking?firstname= — filtro por nome",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/booking?firstname=Felipe",
+              "host": ["{{base_url}}"],
+              "path": ["booking"],
+              "query": [{ "key": "firstname", "value": "Felipe" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response e um array', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});",
+                  "pm.test('Booking criado esta no resultado', function () {",
+                  "    var json = pm.response.json();",
+                  "    var ids = json.map(function(b) { return b.bookingid; });",
+                  "    var savedId = parseInt(pm.collectionVariables.get('booking_id'));",
+                  "    pm.expect(ids).to.include(savedId);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-013 — GET /booking?checkin= — filtro por data",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/booking?checkin=2025-06-01",
+              "host": ["{{base_url}}"],
+              "path": ["booking"],
+              "query": [{ "key": "checkin", "value": "2025-06-01" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response e um array', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-014 — GET /booking?firstname= — nome inexistente",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/booking?firstname=XYZNaoExiste",
+              "host": ["{{base_url}}"],
+              "path": ["booking"],
+              "query": [{ "key": "firstname", "value": "XYZNaoExiste" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Array vazio retornado', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 — Atualizacao Completa (PUT)",
+      "item": [
+        {
+          "name": "TC-API-015 — PUT /booking/:id — token valido",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Cookie", "value": "token={{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Felipe\",\n  \"lastname\": \"Castro Atualizado\",\n  \"totalprice\": 500,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2025-08-01\",\n    \"checkout\": \"2025-08-10\"\n  },\n  \"additionalneeds\": \"Late checkout\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Dados atualizados corretamente', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.lastname).to.eql('Castro Atualizado');",
+                  "    pm.expect(json.totalprice).to.eql(500);",
+                  "    pm.expect(json.depositpaid).to.eql(false);",
+                  "    pm.expect(json.additionalneeds).to.eql('Late checkout');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-016 — PUT /booking/:id — sem autenticacao",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Felipe\",\n  \"lastname\": \"Castro\",\n  \"totalprice\": 350,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2025-06-01\",\n    \"checkout\": \"2025-06-07\"\n  },\n  \"additionalneeds\": \"Cafe da manha\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 403 sem autenticacao', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-017 — PUT /booking/:id — token invalido",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Cookie", "value": "token=tokeninvalido123" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Felipe\",\n  \"lastname\": \"Castro\",\n  \"totalprice\": 350,\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2025-06-01\",\n    \"checkout\": \"2025-06-07\"\n  },\n  \"additionalneeds\": \"Cafe da manha\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 403 com token invalido', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-018 — PUT /booking/:id — campo obrigatorio ausente",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Cookie", "value": "token={{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Felipe\",\n  \"totalprice\": 500,\n  \"depositpaid\": false,\n  \"bookingdates\": {\n    \"checkin\": \"2025-08-01\",\n    \"checkout\": \"2025-08-10\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('[BUG-API-003] Mensagem de erro nao informa qual campo esta ausente', function () {",
+                  "    var body = pm.response.text();",
+                  "    pm.expect(body).to.eql('Bad Request');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 — Atualizacao Parcial (PATCH)",
+      "item": [
+        {
+          "name": "TC-API-019 — PATCH /booking/:id — token valido",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Cookie", "value": "token={{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Carlos\",\n  \"totalprice\": 750\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Campos enviados foram atualizados', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.firstname).to.eql('Carlos');",
+                  "    pm.expect(json.totalprice).to.eql(750);",
+                  "});",
+                  "pm.test('Campos nao enviados permanecem inalterados', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.lastname).to.be.a('string').and.not.empty;",
+                  "    pm.expect(json.bookingdates).to.have.property('checkin');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-020 — PATCH /booking/:id — sem autenticacao",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstname\": \"Carlos\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 403 sem autenticacao', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-021 — PATCH /booking/:id — body vazio",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Cookie", "value": "token={{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Reserva retornada sem alteracoes', function () {",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('firstname');",
+                  "    pm.expect(json).to.have.property('bookingdates');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 — Exclusao (DELETE)",
+      "item": [
+        {
+          "name": "TC-API-022 — DELETE /booking/:id — token valido",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Cookie", "value": "token={{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('[BUG-API-004] DELETE retorna 201 (esperado: 200 ou 204)', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-023 — GET /booking/:id — confirmar exclusao",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/booking/{{booking_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "{{booking_id}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Reserva deletada retorna 404', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-024 — DELETE /booking/:id — sem autenticacao",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/booking/1",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "1"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code e 403 sem autenticacao', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "TC-API-025 — DELETE /booking/:id — ID inexistente",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Cookie", "value": "token={{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/booking/999999",
+              "host": ["{{base_url}}"],
+              "path": ["booking", "999999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('[BUG-API-005] Deveria retornar 404, retorna 405', function () {",
+                  "    pm.response.to.have.status(405);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
